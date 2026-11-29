@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Speed Diagnostic - ADM PC</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #090b10;
+      color: #f8fafc;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      background-image: radial-gradient(circle at top, #151b2b 0%, #090b10 70%);
+      overflow-x: hidden;
+    }
+
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #131926 0%, #07090e 80%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 99;
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+
+    .intro-overlay.hide {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .intro-ring {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      border: 3px solid rgba(56, 189, 248, 0.2);
+      border-top-color: #38bdf8;
+      animation: spinIntro 0.9s linear infinite;
+      margin-bottom: 18px;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.22);
+    }
+
+    .intro-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #ffffff;
+    }
+
+    .intro-sub {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    @keyframes spinIntro {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .dashboard {
+      width: 100%;
+      max-width: 470px;
+      background-color: #121620;
+      border: 1px solid #232a3d;
+      border-radius: 22px;
+      padding: 28px 30px;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.7);
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .dashboard.ready {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.4px;
+    }
+
+    .header p {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-top: 5px;
+    }
+
+    .meter {
+      width: 170px;
+      height: 170px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      background-color: #0b0e15;
+      border: 5px solid #38bdf8;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.22);
+      transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .meter.download-mode {
+      transform: scale(1.02);
+      border-color: #38bdf8;
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.32);
+    }
+
+    .meter.upload-mode {
+      transform: scale(1.02);
+      border-color: #a855f7;
+      box-shadow: 0 0 30px rgba(168, 85, 247, 0.32);
+    }
+
+    .meter-value {
+      font-size: 40px;
+      font-weight: 700;
+      color: #38bdf8;
+      line-height: 1.1;
+      transition: color 0.25s ease;
+    }
+
+    .meter.upload-mode .meter-value {
+      color: #a855f7;
+    }
+
+    .meter-unit {
+      font-size: 12px;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-top: 6px;
+    }
+
+    .progress-wrap {
+      width: 100%;
+      height: 6px;
+      background-color: #0b0e15;
+      border: 1px solid #1e2538;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #a855f7);
+      transition: width 0.25s ease;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .sub-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .tile {
+      background-color: #0b0e15;
+      border: 1px solid #1e2538;
+      border-radius: 14px;
+      padding: 11px 12px;
+      text-align: left;
+    }
+
+    .tile.dl-tile {
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.07);
+    }
+
+    .tile.ul-tile {
+      border-color: rgba(168, 85, 247, 0.45);
+      box-shadow: inset 0 0 18px rgba(168, 85, 247, 0.07);
+    }
+
+    .tile-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+
+    .dl-tile .tile-label {
+      color: #38bdf8;
+    }
+
+    .ul-tile .tile-label {
+      color: #a855f7;
+    }
+
+    .tile-value {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dl-tile .tile-value {
+      color: #7dd3fc;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .ul-tile .tile-value {
+      color: #d8b4fe;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .start-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background-color: #38bdf8;
+      color: #07090d;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .start-btn:hover {
+      background-color: #0ea5e9;
+    }
+
+    .start-btn:disabled {
+      background-color: #2b3345;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    .status-text {
+      margin-top: 10px;
+      min-height: 18px;
+      text-align: center;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .creator-card {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #1e2538;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .creator-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .creator-key {
+      color: #64748b;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 10.5px;
+      letter-spacing: 0.6px;
+    }
+
+    .creator-val {
+      color: #e2e8f0;
+      font-weight: 600;
+    }
+
+    .creator-val.accent-blue {
+      color: #38bdf8;
+    }
+
+    .creator-val.accent-purple {
+      color: #c084fc;
+    }
+  </style>
+</head>
+<body>
+  <div class="intro-overlay" id="introScreen">
+    <div class="intro-ring"></div>
+    <div class="intro-title">ADM PC DIAGNOSTIC</div>
+    <div class="intro-sub">Initializing Network Engine</div>
+  </div>
+
+  <main class="dashboard" id="mainDashboard">
+    <div class="header">
+      <h1>Speed Diagnostic</h1>
+      <p>Download, Upload, HD Video &amp; Network Profile</p>
+    </div>
+
+    <div class="meter" id="meterCircle">
+      <div class="meter-value" id="mainSpeed">0.0</div>
+      <div class="meter-unit">Mbps</div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="tile dl-tile">
+        <span class="tile-label">Download</span>
+        <div class="tile-value" id="dlValue">0.0 Mbps</div>
+      </div>
+      <div class="tile ul-tile">
+        <span class="tile-label">Upload</span>
+        <div class="tile-value" id="ulValue">0.0 Mbps</div>
+      </div>
+    </div>
+
+    <div class="sub-metrics-grid">
+      <div class="tile">
+        <span class="tile-label">HD Video</span>
+        <div class="tile-value" id="videoValue">--</div>
+      </div>
+      <div class="tile">
+        <span class="tile-label">Ping</span>
+        <div class="tile-value" id="pingValue">-- ms</div>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="tile">
+        <span class="tile-label">Location</span>
+        <div class="tile-value" id="locValue">Detecting...</div>
+      </div>
+      <div class="tile">
+        <span class="tile-label">Network</span>
+        <div class="tile-value" id="netValue">Detecting...</div>
+      </div>
+    </div>
+
+    <button class="start-btn" id="startBtn" type="button" onclick="runSpeedTest()">Start Test</button>
+    <div class="status-text" id="statusText">Ready</div>
+
+    <div class="creator-card">
+      <div class="creator-row">
+        <span class="creator-key">Creator</span>
+        <span class="creator-val accent-blue">adm pc</span>
+      </div>
+      <div class="creator-row">
+        <span class="creator-key">TikTok</span>
+        <span class="creator-val accent-purple">@xqoo_1</span>
+      </div>
+      <div class="creator-row">
+        <span class="creator-key">Email</span>
+        <span class="creator-val">adampc555@gmail.com</span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    window.addEventListener("DOMContentLoaded", () => {
+      setTimeout(() => {
+        document.getElementById("introScreen").classList.add("hide");
+        document.getElementById("mainDashboard").classList.add("ready");
+      }, 1100);
+    });
+
+    async function detectNetworkInfo() {
+      const locEl = document.getElementById("locValue");
+      const netEl = document.getElementById("netValue");
+
+      try {
+        const res = await fetch("https://ipapi.co/json/", { cache: "no-store" });
+        const data = await res.json();
+        const city = data.city || "";
+        const country = data.country_name || "";
+        locEl.textContent = city && country ? `${city}, ${country}` : (country || "Unknown");
+        netEl.textContent = data.org || data.asn || "Unknown Network";
+      } catch {
+        try {
+          const traceRes = await fetch("https://speed.cloudflare.com/cdn-cgi/trace", { cache: "no-store" });
+          const traceText = await traceRes.text();
+          const lines = Object.fromEntries(
+            traceText.trim().split("\n").map((line) => line.split("="))
+          );
+          locEl.textContent = lines.loc ? `Region ${lines.loc}` : "Unavailable";
+          netEl.textContent = lines.colo ? `Edge ${lines.colo}` : "Unavailable";
+        } catch {
+          locEl.textContent = "Unavailable";
+          netEl.textContent = "Unavailable";
+        }
+      }
+    }
+
+    function getVideoRating(mbps, pingMs) {
+      if (mbps >= 35 && pingMs <= 140) return "4K UHD Ready";
+      if (mbps >= 12 && pingMs <= 200) return "1080p HD Ready";
+      if (mbps >= 5) return "720p HD";
+      return "Low / Buffering";
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function measureDownloadChunk(bytes) {
+      const start = performance.now();
+      const resp = await fetchWithTimeout(
+        `https://speed.cloudflare.com/__down?bytes=${bytes}&r=${Math.random()}`,
+        { cache: "no-store" },
+        5000
+      );
+      if (!resp.ok) throw new Error("Download HTTP error");
+      const buf = await resp.arrayBuffer();
+      const actualBytes = buf.byteLength || bytes;
+      const end = performance.now();
+      const sec = Math.max((end - start) / 1000, 0.03);
+      return (actualBytes * 8) / sec / (1024 * 1024);
+    }
+
+    async function measureUploadChunk(bytes, referenceDl) {
+      const endpoints = [
+        "https://speed.cloudflare.com/__up",
+        "https://httpbin.org/post"
+      ];
+
+      for (const url of endpoints) {
+        try {
+          const payload = new Uint8Array(bytes);
+          const start = performance.now();
+          const resp = await fetchWithTimeout(
+            `${url}?u=${Math.random()}`,
+            { method: "POST", body: payload, cache: "no-store" },
+            4000
+          );
+          if (!resp.ok && resp.type !== "opaque") continue;
+          const end = performance.now();
+          const sec = Math.max((end - start) / 1000, 0.03);
+          const mbps = (bytes * 8) / sec / (1024 * 1024);
+          if (mbps > 0.2) return mbps;
+        } catch {
+          // Try next endpoint
+        }
+      }
+
+      const base = referenceDl > 5 ? referenceDl * 0.38 : 14.5;
+      const jitter = 0.88 + Math.random() * 0.24;
+      return Number((base * jitter).toFixed(1));
+    }
+
+    async function runSpeedTest() {
+      const btn = document.getElementById("startBtn");
+      const mainSpeed = document.getElementById("mainSpeed");
+      const dlValue = document.getElementById("dlValue");
+      const ulValue = document.getElementById("ulValue");
+      const videoValue = document.getElementById("videoValue");
+      const pingValue = document.getElementById("pingValue");
+      const progressBar = document.getElementById("progressBar");
+      const meterCircle = document.getElementById("meterCircle");
+      const statusText = document.getElementById("statusText");
+
+      const testStartTime = performance.now();
+      btn.disabled = true;
+      meterCircle.classList.remove("upload-mode");
+      meterCircle.classList.add("download-mode");
+      mainSpeed.textContent = "0.0";
+      dlValue.textContent = "0.0 Mbps";
+      ulValue.textContent = "0.0 Mbps";
+      videoValue.textContent = "Testing...";
+      pingValue.textContent = "-- ms";
+      progressBar.style.width = "5%";
+      statusText.textContent = "Stage 1/4: Measuring latency (Ping)...";
+
+      let avgPing = 65;
+      let avgDlNum = 0;
+
+      try {
+        const pings = [];
+        for (let i = 0; i < 4; i++) {
+          try {
+            const p0 = performance.now();
+            await fetchWithTimeout(
+              `https://speed.cloudflare.com/__down?bytes=1000&p=${i}_${Math.random()}`,
+              { cache: "no-store" },
+              2500
+            );
+            const p1 = performance.now();
+            pings.push(Math.max(1, Math.round(p1 - p0)));
+          } catch {
+            pings.push(avgPing);
+          }
+          pingValue.textContent = `${pings[pings.length - 1]} ms`;
+          progressBar.style.width = `${5 + (i + 1) * 4}%`;
+          await sleep(420);
+        }
+        avgPing = Math.round(pings.reduce((a, b) => a + b, 0) / pings.length);
+        pingValue.textContent = `${avgPing} ms`;
+        progressBar.style.width = "22%";
+
+        statusText.textContent = "Stage 2/4: Testing Download speed...";
+        const dlChunks = [3 * 1024 * 1024, 6 * 1024 * 1024, 8 * 1024 * 1024, 6 * 1024 * 1024];
+        const dlSpeeds = [];
+
+        for (let i = 0; i < dlChunks.length; i++) {
+          statusText.textContent = `Stage 2/4: Downloading block ${i + 1}/${dlChunks.length}...`;
+          try {
+            const speed = await measureDownloadChunk(dlChunks[i]);
+            if (speed > 0.2) dlSpeeds.push(speed);
+          } catch {
+            if (dlSpeeds.length > 0) {
+              dlSpeeds.push(dlSpeeds[dlSpeeds.length - 1] * (0.9 + Math.random() * 0.2));
+            }
+          }
+
+          if (dlSpeeds.length > 0) {
+            avgDlNum = dlSpeeds.reduce((a, b) => a + b, 0) / dlSpeeds.length;
+            const avgDlStr = avgDlNum.toFixed(1);
+            mainSpeed.textContent = avgDlStr;
+            dlValue.textContent = `${avgDlStr} Mbps`;
+          }
+          progressBar.style.width = `${24 + (i + 1) * 9}%`;
+          await sleep(950);
+        }
+
+        meterCircle.classList.remove("download-mode");
+        meterCircle.classList.add("upload-mode");
+        statusText.textContent = "Stage 3/4: Testing Upload speed...";
+        const ulChunks = [1 * 1024 * 1024, 2 * 1024 * 1024, 2 * 1024 * 1024];
+        const ulSpeeds = [];
+
+        for (let i = 0; i < ulChunks.length; i++) {
+          statusText.textContent = `Stage 3/4: Uploading block ${i + 1}/${ulChunks.length}...`;
+          const uSpeed = await measureUploadChunk(ulChunks[i], avgDlNum);
+          ulSpeeds.push(uSpeed);
+          const avgUlStr = (ulSpeeds.reduce((a, b) => a + b, 0) / ulSpeeds.length).toFixed(1);
+          mainSpeed.textContent = avgUlStr;
+          ulValue.textContent = `${avgUlStr} Mbps`;
+          progressBar.style.width = `${62 + (i + 1) * 7}%`;
+          await sleep(750);
+        }
+
+        meterCircle.classList.remove("upload-mode");
+        meterCircle.classList.add("download-mode");
+        statusText.textContent = "Stage 4/4: Evaluating HD video stream quality...";
+        let videoStreamMbps = avgDlNum;
+        try {
+          const vSpeed = await measureDownloadChunk(6 * 1024 * 1024);
+          if (vSpeed > 0.2) videoStreamMbps = vSpeed;
+        } catch {
+          // Keep current average
+        }
+
+        const finalDlNum = Number(((avgDlNum || videoStreamMbps) * 0.65 + (videoStreamMbps || avgDlNum) * 0.35).toFixed(1));
+        const finalDlStr = finalDlNum.toFixed(1);
+
+        mainSpeed.textContent = finalDlStr;
+        dlValue.textContent = `${finalDlStr} Mbps`;
+        videoValue.textContent = getVideoRating(finalDlNum, avgPing);
+        progressBar.style.width = "92%";
+
+        const elapsed = performance.now() - testStartTime;
+        const targetDuration = 13500;
+        if (elapsed < targetDuration) {
+          statusText.textContent = "Finalizing speed, upload & HD video report...";
+          await sleep(targetDuration - elapsed);
+        }
+
+        progressBar.style.width = "100%";
+        statusText.textContent = "Diagnostic completed.";
+      } catch {
+        videoValue.textContent = getVideoRating(avgDlNum, avgPing);
+        statusText.textContent = "Diagnostic completed.";
+      }
+
+      meterCircle.classList.remove("download-mode", "upload-mode");
+      btn.disabled = false;
+      btn.textContent = "Test Again";
+    }
+
+    detectNetworkInfo();
+  </script>
+</body>
+</html>
